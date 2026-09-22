@@ -22,10 +22,13 @@ project(':neoforge-26.1').projectDir = file('versions/neoforge-26.1')
 include 'neoforge-26.2'
 project(':neoforge-26.2').projectDir = file('versions/neoforge-26.2')
 
+include 'neoforge-26.3'
+project(':neoforge-26.3').projectDir = file('versions/neoforge-26.3')
+
 include 'fabric-1.21'
 project(':fabric-1.21').projectDir = file('versions/fabric-1.21')
 
-// fabric-26.1 and fabric-26.2 use MC versions that require the Gradle JVM to be JDK 25+ (Loom
+// fabric-26.1, fabric-26.2, and fabric-26.3 use MC versions that require the Gradle JVM to be JDK 25+ (Loom
 // checks at config time). Only register them when the current JVM meets that requirement so that
 // NeoForge / fabric-1.21 builds remain usable on JDK 21 machines.
 def javaVersion = Integer.parseInt(JavaVersion.current().getMajorVersion())
@@ -35,6 +38,9 @@ if (javaVersion >= 25) {
 
     include 'fabric-26.2'
     project(':fabric-26.2').projectDir = file('versions/fabric-26.2')
+
+    include 'fabric-26.3'
+    project(':fabric-26.3').projectDir = file('versions/fabric-26.3')
 } else {
-    logger.lifecycle("NOTE: fabric-26.1 and fabric-26.2 skipped — JDK 25+ required (current JDK: ${javaVersion}). Run with JDK 25 to build them.")
+    logger.lifecycle("NOTE: fabric-26.1, fabric-26.2, and fabric-26.3 skipped — JDK 25+ required (current JDK: ${javaVersion}). Run with JDK 25 to build them.")
 }
