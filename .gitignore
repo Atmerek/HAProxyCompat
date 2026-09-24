@@ -15,6 +15,9 @@ bin/
 eclipse/
 out/
 
+# Local server test installs (./gradlew serverTest)
+.servertest/
+
 # ModDevGradle run directories
 run/
 runs/

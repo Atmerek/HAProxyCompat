@@ -16,24 +16,23 @@ extra setup for players.
 > server just looks offline in the client. Installing HAProxyCompat is what makes the connection work
 > at all. The real-IP part is the bonus.
 
-- **For:** NeoForge and Fabric dedicated servers. Pick the jar that matches your loader and MC version.
+- **For:** NeoForge and Fabric dedicated servers. One jar covers every supported loader and version.
 - **Needs:** Nothing else. The one Netty piece Minecraft doesn't ship is tucked inside the jar for
   you, so it stays a single drop-in file.
 
-## Pick the right jar
+## Supported versions
 
-| File | Loader | MC versions |
-|---|---|---|
-| `haproxycompat-neoforge-1.21-1.0.1.jar` | NeoForge | 1.21 – 1.21.11 |
-| `haproxycompat-neoforge-26.1-1.0.1.jar` | NeoForge | 26.1.x |
-| `haproxycompat-neoforge-26.2-1.0.1.jar` | NeoForge | 26.2.x |
-| `haproxycompat-fabric-1.21-1.0.1.jar` | Fabric | 1.21 – 1.21.11 |
-| `haproxycompat-fabric-26.1-1.0.1.jar` | Fabric | 26.1.x |
-| `haproxycompat-fabric-26.2-1.0.1.jar` | Fabric | 26.2.x |
+| Loader | MC versions |
+|---|---|
+| NeoForge | 1.21 to 1.21.11, 26.1.x, 26.2.x, 26.3.x |
+| Fabric | 26.1.x, 26.2.x, 26.3.x |
+
+Fabric on 1.21.x is covered by the older 1.0.1 release (`haproxycompat-fabric-1.21-1.0.1.jar`),
+which still works but no longer gets updates.
 
 ## Quick start
 
-1. Drop the right jar into your server's `mods/` folder.
+1. Drop the jar into your server's `mods/` folder.
 2. Tell your proxy to send the PROXY header (see [Point your proxy at it](#point-your-proxy-at-it)).
 3. If your proxy runs on a different machine, add its IP to `trusted_proxies` (see below).
 4. Start the server. Done.
@@ -43,10 +42,10 @@ that needs zero config.
 
 ## Configure it
 
-**NeoForge** — settings live in `config/haproxycompat-common.toml`. Edit them while the server is
+**NeoForge:** settings live in `config/haproxycompat-common.toml`. Edit them while the server is
 running and they apply instantly, no restart needed.
 
-**Fabric** — settings live in `config/haproxycompat.json`. Restart required for changes to take effect.
+**Fabric:** settings live in `config/haproxycompat.json`. Restart required for changes to take effect.
 
 ```toml
 # NeoForge (haproxycompat-common.toml)
@@ -71,14 +70,14 @@ running and they apply instantly, no restart needed.
 
 ### Settings
 
-- **enabled** — master on/off switch.
-- **require\_proxy\_protocol** — `true`: only allow connections with a valid PROXY header from a
-  trusted proxy. Use when the Minecraft port is reachable only through your proxy. `false`: also
-  allow plain direct connections through untouched.
-- **trusted\_proxies** — IP addresses / CIDR ranges that may send PROXY headers. Only these are
+- **enabled**: master on/off switch.
+- **require\_proxy\_protocol**: when `true`, only allow connections with a valid PROXY header from
+  a trusted proxy. Use when the Minecraft port is reachable only through your proxy. When `false`,
+  also allow plain direct connections through untouched.
+- **trusted\_proxies**: IP addresses / CIDR ranges that may send PROXY headers. Only these are
   believed; anyone else sending a PROXY header is dropped. Add your proxy's address here.
-- **log\_connections** — print one line per connection decision. Great for debugging, noisy once working.
-- **kick\_message** — message shown in the disconnect screen when a client connects directly and `require_proxy_protocol` is true. Without this, clients would hang until a read timeout fires.
+- **log\_connections**: print one line per connection decision. Great for debugging, noisy once working.
+- **kick\_message**: message shown in the disconnect screen when a client connects directly and `require_proxy_protocol` is true. Without this, clients would hang until a read timeout fires.
 
 ### Why `trusted_proxies` matters
 
@@ -108,21 +107,33 @@ HAProxyCompat only listens. Your proxy still has to be told to **send** the head
 
 ## Build from source
 
-You need JDK 21 for 1.21.x builds, JDK 25 for 26.1.x/26.2.x (Gradle downloads the right one
-automatically via toolchains for the NeoForge builds; Fabric 26.1/26.2 require JDK 25 to run Gradle
-itself).
+You need a JDK 21 or newer to run Gradle; it downloads the exact toolchain it needs.
 
 ```bat
-gradlew.bat :neoforge-1.21:build
-gradlew.bat :neoforge-26.1:build
-gradlew.bat :neoforge-26.2:build
-gradlew.bat :fabric-1.21:build
-:: Requires JDK 25:
-gradlew.bat :fabric-26.1:build
-gradlew.bat :fabric-26.2:build
+gradlew.bat build
 ```
 
-Jars land in `versions/<subproject>/build/libs/`.
+The jar lands in `build/libs/haproxycompat-<version>.jar` (ignore the `-slim` one, it lacks the
+bundled Netty codec).
+
+## Testing
+
+`serverTest` starts real dedicated servers with the built jar and talks to them over the Minecraft
+protocol: status pings and logins with PROXY v1/v2 headers, a PROXY LOCAL health check, direct
+connections (kicked, red X in the server list) and a PROXY header from an untrusted address.
+
+```bat
+:: Default set: the range endpoints of each version line
+gradlew.bat serverTest
+:: Every supported loader and version
+gradlew.bat serverTest -Ptargets=all
+:: Pick targets (a bare loader means all of its versions)
+gradlew.bat serverTest -Ptargets=neoforge:26.3,fabric
+```
+
+Servers are installed once into `.servertest/` (the newest NeoForge build / Fabric Loader for each
+version) and reused on later runs. Running it accepts the Minecraft EULA for those test servers.
+Each run leaves its console output in `.servertest/<target>/servertest-latest.log`.
 
 ## Under the hood
 
@@ -133,9 +144,8 @@ checks whether the connection came from a trusted proxy. Then it decides what to
 | From a trusted proxy? | Has a PROXY header? | What happens |
 |---|---|---|
 | Yes | Yes | Decode the header and apply the real client IP |
-| Yes | No  | Drop it (or let it through, if `require_proxy_protocol` is off) |
-| No  | Yes | Drop it. Someone's trying to spoof an IP |
-| No  | No  | Drop it (or let it through, if `require_proxy_protocol` is off) |
+| No  | Yes | Close the connection. Someone's trying to spoof an IP |
+| Any | No  | Kick with `kick_message` and show a red X in the server list (or let it through, if `require_proxy_protocol` is off) |
 
 When a header should be read, the gatekeeper hands the bytes to Netty's own PROXY parser, grabs the
 real address, and writes it straight onto Minecraft's connection object. That last step happens the
@@ -145,11 +155,12 @@ real client (the PROXY LOCAL command) are recognized and left alone.
 
 It's a dedicated-server-only mod, so it never touches singleplayer or LAN worlds.
 
-The core logic (`ProxyProtocolDetector`, `ProxyProtocolHandler`, mixins) is shared between both
-loaders. NeoForge uses `ModConfigSpec` for live-reloading config; Fabric reads `haproxycompat.json`
-at startup.
+One jar serves both loaders: it carries both `neoforge.mods.toml` and `fabric.mod.json`, and each
+loader only reads its own. All supported versions run on Mojang's own class names, so the same
+compiled mixins work everywhere. NeoForge uses `ModConfigSpec` for live-reloading config; Fabric
+reads `haproxycompat.json` at startup.
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE). The bundled `netty-codec-haproxy` keeps its own
-Apache-2.0 license (inside the jar-in-jar).
+GPL-3.0-or-later. See [LICENSE](LICENSE). The bundled `netty-codec-haproxy` (relocated to
+`xyz.atmerek.haproxycompat.shadow.haproxy` inside the jar) keeps its own Apache-2.0 license.
