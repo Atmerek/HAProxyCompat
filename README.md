@@ -24,8 +24,8 @@ extra setup for players.
 
 | Loader | MC versions |
 |---|---|
-| NeoForge | 1.21 to 1.21.11, 26.1.x, 26.2.x, 26.3.x |
-| Fabric | 26.1.x, 26.2.x, 26.3.x |
+| NeoForge | 1.21 to 1.21.11, 26.1.x, 26.2.x, 26.3.x, 26.4.x |
+| Fabric | 26.1.x, 26.2.x, 26.3.x, 26.4.x |
 
 Fabric on 1.21.x is covered by the older 1.0.1 release (`haproxycompat-fabric-1.21-1.0.1.jar`),
 which still works but no longer gets updates.
