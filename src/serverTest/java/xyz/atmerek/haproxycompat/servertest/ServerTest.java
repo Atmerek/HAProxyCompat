@@ -267,6 +267,14 @@ public final class ServerTest {
             return json.contains(KICK_MESSAGE) ? "" : fail("kick message missing from " + json);
         }));
 
+        // Direct pre-1.7 ping: closed without revealing the MOTD or player count.
+        checks.add(check("direct legacy ping gets no answer", () -> {
+            try (McClient c = new McClient(port, null)) {
+                c.write(new byte[]{(byte) 0xFE, 0x01});
+                return c.readsEof() ? "" : fail("server answered a legacy ping");
+            }
+        }));
+
         // Direct login: kicked with the configured message.
         checks.add(check("direct login is kicked", () -> {
             try (McClient c = new McClient(port, null)) {

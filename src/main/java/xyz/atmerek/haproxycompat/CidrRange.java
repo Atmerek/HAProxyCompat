@@ -1,5 +1,7 @@
 package xyz.atmerek.haproxycompat;
 
+import io.netty.util.NetUtil;
+
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
@@ -37,16 +39,11 @@ public final class CidrRange {
             prefix = -1;
         }
 
-        if (ipPart.isEmpty() || !isIpLiteral(ipPart)) {
-            throw new IllegalArgumentException("not an IP literal");
-        }
-
-        final byte[] bytes;
-        try {
-            bytes = InetAddress.getByName(ipPart).getAddress();
-        } catch (final UnknownHostException e) {
+        final InetAddress ip = parseIp(ipPart);
+        if (ip == null) {
             throw new IllegalArgumentException("not a valid IP address");
         }
+        final byte[] bytes = ip.getAddress();
 
         final int maxBits = bytes.length * 8;
         if (prefix < 0) {
@@ -78,17 +75,16 @@ public final class CidrRange {
         return true;
     }
 
-    // Guards getByName against DNS: colon means IPv6 literal, otherwise digits and dots only.
-    private static boolean isIpLiteral(final String s) {
-        if (s.indexOf(':') >= 0) {
-            return true;
+    // Parses an IP literal without ever touching DNS. Returns null if it is not one.
+    static InetAddress parseIp(final String text) {
+        final byte[] bytes = text.isEmpty() ? null : NetUtil.createByteArrayFromIpAddressString(text);
+        if (bytes == null) {
+            return null;
         }
-        for (int i = 0; i < s.length(); i++) {
-            final char c = s.charAt(i);
-            if (c != '.' && (c < '0' || c > '9')) {
-                return false;
-            }
+        try {
+            return InetAddress.getByAddress(bytes); // IPv4-mapped IPv6 becomes IPv4
+        } catch (final UnknownHostException e) {
+            return null;
         }
-        return true;
     }
 }

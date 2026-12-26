@@ -28,6 +28,10 @@ public final class ProxyProtocolDetector extends ByteToMessageDecoder {
             0x0D, 0x0A, 0x0D, 0x0A, 0x00, 0x0D, 0x0A, 0x51, 0x55, 0x49, 0x54, 0x0A
     };
 
+    private static final int LEGACY_PING = 0xFE;
+    private static final int LEGACY_PING_PAYLOAD = 0x01;
+    private static final int LEGACY_PLUGIN_MESSAGE = 0xFA;
+
     private enum Detection { PRESENT, ABSENT, NEED_MORE }
 
     // True for a direct connection on a proxy-only server.
@@ -68,6 +72,11 @@ public final class ProxyProtocolDetector extends ByteToMessageDecoder {
                 HAProxyCompatConfig.LOGGER.warn(
                         "Rejecting connection from {} (no PROXY header; require_proxy_protocol=true)", peer);
             }
+            // Pre-1.7 pings are answered by a separate vanilla handler that the mixins do not cover.
+            if (isLegacyPing(in)) {
+                drop(ctx, in);
+                return;
+            }
             // Mark the channel and pass through: the status and login mixins send the kick message.
             ctx.channel().attr(REJECTED).set(Boolean.TRUE);
             ctx.pipeline().remove(this);
@@ -90,6 +99,19 @@ public final class ProxyProtocolDetector extends ByteToMessageDecoder {
             return addr != null && HAProxyCompatConfig.isTrusted(addr);
         }
         return false;
+    }
+
+    // Same rules as vanilla's LegacyQueryHandler. A modern handshake can also start with 0xFE 0x01
+    // (it is a valid length), but never continues with 0xFA.
+    private static boolean isLegacyPing(final ByteBuf in) {
+        final int base = in.readerIndex();
+        final int readable = in.readableBytes();
+        if (in.getUnsignedByte(base) != LEGACY_PING) {
+            return false;
+        }
+        return readable == 1
+                || in.getUnsignedByte(base + 1) == LEGACY_PING_PAYLOAD
+                && (readable == 2 || in.getUnsignedByte(base + 2) == LEGACY_PLUGIN_MESSAGE);
     }
 
     private static Detection detect(final ByteBuf in) {

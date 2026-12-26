@@ -5,18 +5,14 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.haproxy.HAProxyCommand;
 import io.netty.handler.codec.haproxy.HAProxyMessage;
-import io.netty.util.AttributeKey;
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.Map;
 
 // Takes the decoded HAProxyMessage, pulls out the real client address, and writes it onto the Connection.
 // The message is consumed here, not forwarded; later traffic passes through.
 public final class ProxyProtocolHandler extends ChannelInboundHandlerAdapter {
-
-    // Real client address resolved from the PROXY header.
-    public static final AttributeKey<InetSocketAddress> REAL_ADDRESS =
-            AttributeKey.valueOf("haproxycompat:real_address");
 
     private final boolean logConnections;
 
@@ -29,16 +25,17 @@ public final class ProxyProtocolHandler extends ChannelInboundHandlerAdapter {
         if (msg instanceof HAProxyMessage proxy) {
             try {
                 final String source = proxy.sourceAddress();
-                if (proxy.command() == HAProxyCommand.LOCAL || source == null) {
-                    // Health check / no client address: leave the connection as-is.
+                // Null for a Unix socket path as well: that is not an IP and must not be resolved.
+                final InetAddress client = source == null ? null : CidrRange.parseIp(source);
+                if (proxy.command() == HAProxyCommand.LOCAL || client == null) {
+                    // Health check / no client IP: leave the connection as-is.
                     if (logConnections) {
                         HAProxyCompatConfig.LOGGER.info(
                                 "PROXY LOCAL/health-check from {} (no client address applied)",
                                 ctx.channel().remoteAddress());
                     }
                 } else {
-                    final InetSocketAddress realAddress = new InetSocketAddress(source, proxy.sourcePort());
-                    ctx.channel().attr(REAL_ADDRESS).set(realAddress);
+                    final InetSocketAddress realAddress = new InetSocketAddress(client, proxy.sourcePort());
                     applyToConnection(ctx, realAddress);
                     if (logConnections) {
                         HAProxyCompatConfig.LOGGER.info("PROXY {} -> real client {}",

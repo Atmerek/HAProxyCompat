@@ -145,7 +145,7 @@ checks whether the connection came from a trusted proxy. Then it decides what to
 |---|---|---|
 | Yes | Yes | Decode the header and apply the real client IP |
 | No  | Yes | Close the connection. Someone's trying to spoof an IP |
-| Any | No  | Kick with `kick_message` and show a red X in the server list (or let it through, if `require_proxy_protocol` is off) |
+| Any | No  | Kick with `kick_message` and show a red X in the server list (or let it through, if `require_proxy_protocol` is off). Pre-1.7 pings are closed without an answer |
 
 When a header should be read, the gatekeeper hands the bytes to Netty's own PROXY parser, grabs the
 real address, and writes it straight onto Minecraft's connection object. That last step happens the
