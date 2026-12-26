@@ -1,9 +1,9 @@
 plugins {
     id 'java'
     id 'idea'
-    id 'net.neoforged.moddev' version '2.0.141'
+    id 'net.neoforged.moddev' version '2.0.151'
     id 'com.gradleup.shadow' version '9.6.1'
-    id 'com.modrinth.minotaur' version '2.9.0'
+    id 'com.modrinth.minotaur' version '2.10.0'
 }
 
 version = mod_version
@@ -154,7 +154,7 @@ modrinth {
     uploadFile = shadowJar
     gameVersions = [
         "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11",
-        "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"
+        "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"
     ]
     loaders = ["neoforge", "fabric"]
     changelog = gitChangelog
