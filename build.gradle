@@ -20,7 +20,7 @@ java {
 }
 
 repositories {
-    mavenLocal()
+    mavenCentral()
     maven {
         url = 'https://maven.fabricmc.net/'
         content { includeGroup 'net.fabricmc' }
@@ -29,6 +29,7 @@ repositories {
 
 neoForge {
     version = neo_version
+    addModdingDependenciesTo(sourceSets.test)
 
     runs {
         server {
@@ -57,6 +58,14 @@ dependencies {
     shade("io.netty:netty-codec-haproxy:${netty_version}") { transitive = false }
     // Only the Fabric entrypoint uses this; it never touches Minecraft classes.
     compileOnly("net.fabricmc:fabric-loader:${fabric_loader_version}") { transitive = false }
+
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
 }
 
 tasks.withType(JavaCompile).configureEach {

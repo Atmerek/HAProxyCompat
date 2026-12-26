@@ -118,6 +118,9 @@ bundled Netty codec).
 
 ## Testing
 
+`gradlew.bat test` runs the unit tests (header detection, address parsing, configs). They are also part of
+`build`.
+
 `serverTest` starts real dedicated servers with the built jar and talks to them over the Minecraft
 protocol: status pings and logins with PROXY v1/v2 headers, a PROXY LOCAL health check, direct
 connections (kicked, red X in the server list) and a PROXY header from an untrusted address.
