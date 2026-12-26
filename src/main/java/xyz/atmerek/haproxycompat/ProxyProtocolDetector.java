@@ -1,6 +1,7 @@
 package xyz.atmerek.haproxycompat;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.haproxy.HAProxyMessageDecoder;
@@ -13,11 +14,11 @@ import java.util.List;
 
 // First handler in the pipeline. Detects a PROXY header on the first bytes, checks the peer is a
 // trusted proxy, then either decodes it, drops the connection, or passes through to vanilla.
-// When require_proxy_protocol is true and no header is present, marks the channel with KICK_REASON
-// so ServerLoginPacketListenerMixin can send LoginDisconnect via Minecraft's own mechanism.
+// When require_proxy_protocol is true and no header is present, marks the channel as rejected so the
+// login and status mixins can answer with the kick message via Minecraft's own mechanism.
 public final class ProxyProtocolDetector extends ByteToMessageDecoder {
 
-    public static final AttributeKey<String> KICK_REASON = AttributeKey.valueOf("haproxycompat:kick_reason");
+    private static final AttributeKey<Boolean> REJECTED = AttributeKey.valueOf("haproxycompat:rejected");
 
     static final String DECODER_NAME = "haproxycompat:haproxy_decoder";
     static final String APPLIER_NAME = "haproxycompat:proxy_apply";
@@ -28,6 +29,11 @@ public final class ProxyProtocolDetector extends ByteToMessageDecoder {
     };
 
     private enum Detection { PRESENT, ABSENT, NEED_MORE }
+
+    // True for a direct connection on a proxy-only server.
+    public static boolean isRejected(final Channel channel) {
+        return Boolean.TRUE.equals(channel.attr(REJECTED).get());
+    }
 
     @Override
     protected void decode(final ChannelHandlerContext ctx, final ByteBuf in, final List<Object> out) {
@@ -62,9 +68,8 @@ public final class ProxyProtocolDetector extends ByteToMessageDecoder {
                 HAProxyCompatConfig.LOGGER.warn(
                         "Rejecting connection from {} (no PROXY header; require_proxy_protocol=true)", peer);
             }
-            // Mark the channel so the login mixin can kick with the configured message. Then pass
-            // through: status pings reach vanilla's status handler, login triggers the mixin.
-            ctx.channel().attr(KICK_REASON).set(HAProxyCompatConfig.KICK_MESSAGE.get());
+            // Mark the channel and pass through: the status and login mixins send the kick message.
+            ctx.channel().attr(REJECTED).set(Boolean.TRUE);
             ctx.pipeline().remove(this);
             return;
         }

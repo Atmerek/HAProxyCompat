@@ -12,6 +12,8 @@ public final class HAProxyCompatConfig {
 
     public static final String MOD_ID = "haproxycompat";
 
+    public static final String DEFAULT_KICK_MESSAGE = "This server requires a proxy connection.";
+
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @FunctionalInterface
@@ -23,12 +25,14 @@ public final class HAProxyCompatConfig {
     public static Value<Boolean> ENABLED;
     public static Value<Boolean> REQUIRE_PROXY_PROTOCOL;
     public static Value<Boolean> LOG_CONNECTIONS;
-    public static Value<String> KICK_MESSAGE;
+    private static Value<String> kickMessageValue;
     private static Supplier<List<String>> trustedProxiesSupplier;
 
     // Parsed CIDRs, rebuilt only when the raw list changes.
-    private static volatile List<String> cachedRaw;
-    private static volatile List<CidrRange> cachedParsed = List.of();
+    private static volatile ParsedProxies cachedProxies;
+
+    // One object, so a reload can never pair the new raw list with the old ranges.
+    private record ParsedProxies(List<String> raw, List<CidrRange> ranges) {}
 
     public static void init(
             final Value<Boolean> enabled,
@@ -40,13 +44,19 @@ public final class HAProxyCompatConfig {
         REQUIRE_PROXY_PROTOCOL = requireProxyProtocol;
         LOG_CONNECTIONS = logConnections;
         trustedProxiesSupplier = trustedProxies;
-        KICK_MESSAGE = kickMessage;
+        kickMessageValue = kickMessage;
+    }
+
+    public static String kickMessage() {
+        final String message = kickMessageValue.get();
+        return message != null ? message : DEFAULT_KICK_MESSAGE;
     }
 
     public static List<CidrRange> trustedProxies() {
         final List<String> raw = new ArrayList<>(trustedProxiesSupplier.get());
-        if (raw.equals(cachedRaw)) {
-            return cachedParsed;
+        final ParsedProxies cached = cachedProxies;
+        if (cached != null && raw.equals(cached.raw)) {
+            return cached.ranges;
         }
         final List<CidrRange> parsed = new ArrayList<>(raw.size());
         for (final String entry : raw) {
@@ -56,9 +66,9 @@ public final class HAProxyCompatConfig {
                 LOGGER.warn("Ignoring invalid trusted_proxies entry '{}': {}", entry, e.getMessage());
             }
         }
-        cachedRaw = raw;
-        cachedParsed = List.copyOf(parsed);
-        return cachedParsed;
+        final ParsedProxies updated = new ParsedProxies(raw, List.copyOf(parsed));
+        cachedProxies = updated;
+        return updated.ranges;
     }
 
     // Called once by each loader after init. Parses trusted_proxies now so invalid entries are

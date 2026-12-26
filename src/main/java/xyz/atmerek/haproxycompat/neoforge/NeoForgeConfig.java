@@ -2,6 +2,7 @@ package xyz.atmerek.haproxycompat.neoforge;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 import xyz.atmerek.haproxycompat.CidrRange;
+import xyz.atmerek.haproxycompat.HAProxyCompatConfig;
 
 import java.util.List;
 
@@ -58,7 +59,7 @@ public final class NeoForgeConfig {
                 .comment(
                         "Message shown to clients that connect directly when require_proxy_protocol is true.",
                         "They will see this in the disconnect screen instead of hanging until timeout.")
-                .define("kick_message", "This server requires a proxy connection.");
+                .define("kick_message", HAProxyCompatConfig.DEFAULT_KICK_MESSAGE);
 
         builder.pop();
         SPEC = builder.build();

@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import xyz.atmerek.haproxycompat.HAProxyCompatConfig;
 import xyz.atmerek.haproxycompat.HAProxyConnectionBridge;
 import xyz.atmerek.haproxycompat.ProxyProtocolDetector;
 import xyz.atmerek.haproxycompat.RejectedServerStatus;
@@ -23,11 +24,9 @@ public abstract class ServerStatusPacketListenerMixin {
 
     @Inject(method = "handleStatusRequest", at = @At("HEAD"), cancellable = true)
     private void haproxycompat$rejectStatus(final ServerboundStatusRequestPacket pkt, final CallbackInfo ci) {
-        final String reason = ((HAProxyConnectionBridge) connection).haproxycompat$channel()
-                .attr(ProxyProtocolDetector.KICK_REASON).get();
-        if (reason == null) return;
+        if (!ProxyProtocolDetector.isRejected(((HAProxyConnectionBridge) connection).haproxycompat$channel())) return;
 
-        connection.send(new ClientboundStatusResponsePacket(RejectedServerStatus.create(reason)));
+        connection.send(new ClientboundStatusResponsePacket(RejectedServerStatus.create(HAProxyCompatConfig.kickMessage())));
         ci.cancel();
     }
 }
